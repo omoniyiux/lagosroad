@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+const RBOX_CACHE = new Map<string, THREE.BufferGeometry>();
 
 export type RGB = [number, number, number];
 type V3 = [number, number, number];
@@ -22,9 +25,12 @@ export class GeoBuilder {
   col: number[] = [];
   uv: number[] = [];
   withUv: boolean;
+  /** lite: rounded boxes become plain boxes and wheels drop to 8 sides (for many static copies) */
+  lite = false;
 
-  constructor(withUv = false) {
+  constructor(withUv = false, lite = false) {
     this.withUv = withUv;
+    this.lite = lite;
   }
 
   get triangles() {
@@ -117,6 +123,47 @@ export class GeoBuilder {
       this.triFacing(a, b, c, f, color);
     }
     g.dispose();
+  }
+
+  /** Append an arbitrary geometry (keeps its smooth normals) transformed by `m`, in one colour. */
+  mesh(geo: THREE.BufferGeometry, m: THREE.Matrix4, color: RGB) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const p = g.attributes.position, n = g.attributes.normal;
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m);
+      this.pos.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
+      this.nor.push(v.x, v.y, v.z);
+      this.col.push(color[0], color[1], color[2]);
+      if (this.withUv) this.uv.push(0, 0);
+    }
+    if (g !== geo) g.dispose();
+  }
+
+  /** Box with rounded edges and smooth shading. */
+  rbox(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, r: number, color: RGB, rotY = 0, rotX = 0) {
+    if (this.lite && rotX === 0) { this.box(cx, cy, cz, sx, sy, sz, color, rotY); return; }
+    // big panels get a smoother bevel; small trim pieces a single chamfer step
+    const seg = Math.min(sx, sy, sz) > 0.35 && r > 0.08 ? 2 : 1;
+    const key = `${sx.toFixed(3)}|${sy.toFixed(3)}|${sz.toFixed(3)}|${r.toFixed(3)}|${seg}`;
+    let g = RBOX_CACHE.get(key);
+    if (!g) RBOX_CACHE.set(key, (g = new RoundedBoxGeometry(sx, sy, sz, seg, Math.min(r, sx / 2, sy / 2, sz / 2) * 0.999)));
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rotX, rotY, 0)).setPosition(cx, cy, cz);
+    this.mesh(g, m, color);
+  }
+
+  /** Smooth wheel: tyre + rim + hub, axis along X. */
+  wheel(cx: number, cy: number, cz: number, r: number, w: number, tyre: RGB, rim: RGB) {
+    if (this.lite) { this.cylX(cx, cy, cz, r, w, tyre, 8); return; }
+    const t = new THREE.CylinderGeometry(r, r, w, 12, 1);
+    const m = new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(cx, cy, cz);
+    this.mesh(t, m, tyre);
+    const rg = new THREE.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 8, 1);
+    this.mesh(rg, m, rim);
+    t.dispose();
+    rg.dispose();
   }
 
   build(): THREE.BufferGeometry {

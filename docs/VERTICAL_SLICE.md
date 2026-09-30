@@ -350,6 +350,29 @@ Measured with `npm run e2e` / `npm run shots` on the development Mac (Apple GPU 
 The whole world (1.5 M triangles) is built at load; chunks are distance-culled but not streamed,
 so memory on low-end phones is the biggest open risk (see below).
 
+### M7 — realism, fun and mobile pass — ✅ verified 2026-09-30
+Design references (Mobbin): inDrive offer cards (countdown inside the Accept button), Grab Driver
+numbered job stages + tiers, DoorDash Dasher "this offer / this dash" pills and payout breakdown,
+Grab/Gojek compliments, TextNow/Wolt/Headway quests, Brilliant/Mimo celebrations.
+- **Look:** world-projected procedural textures (weathered plaster with rain streaks, asphalt,
+  ground), reflective glass layer on buildings and vehicles, sky-driven environment map, fbm cloud
+  layer, bloom + MSAA (desktop tier), lower cinematic chase camera, rounded smooth-shaded vehicle
+  models (T3-style danfo, saloon, okada + rider, keke, BRT bus, truck) with "lite" variants for
+  parked copies, pedestrians with swinging legs.
+- **Fun:** trip quality (crashes, potholes taken at speed, harsh braking) → passenger stars →
+  tips; pidgin passenger reactions; payout sheet with count-up total and breakdown (fare, tip,
+  late penalty, streak bonus, quest reward); streak bonus up to +25%; three daily quests with ₦
+  rewards; XP tiers (Learner → Road Warrior → Garage Oga → Lagos Legend) whose perks raise offer
+  rate and fares; confetti + fanfare celebrations; synthesized audio (engine per vehicle, horn `G`,
+  offer chime, ka-ching, crash/pothole, rain, city ambience with sparse distant horns).
+- **Mobile:** portrait and landscape phone layouts, safe-area insets, horn button, one offer at a
+  time on phones, collapsible quests.
+- Verified: 59 unit tests (incl. progression + trip quality), e2e 24/24; screenshots reviewed on
+  desktop, iPhone-13 portrait and landscape. Desktop headless fps 55–60 with bloom/MSAA
+  (budget 60 → slightly under in headless; not re-measured on a real GPU window), 95 draw calls,
+  ~730k triangles, low tier ~400k triangles.
+- Audio could only be verified to run without errors (headless has no speakers) — listen for it.
+
 ### Open issues / next steps
 1. Test on real mid/low-end Android devices; if needed, stream chunks and drop window/fence
    detail at distance (heap is over the mobile budget today).

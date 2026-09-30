@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TRAFFIC, type TrafficType } from '../core/config';
 import type { Agent } from '../sim/traffic';
 import type { Ped } from '../sim/pedestrians';
-import { busGeometry, carGeometry, danfoGeometry, kekeGeometry, okadaGeometry, personGeometries, truckGeometry } from './meshes';
+import { busGeometry, carGeometry, danfoGeometry, kekeGeometry, okadaGeometry, personGeometries, truckGeometry, type VehicleGeo, HIP_HEIGHT } from './meshes';
 import { hex } from './geo';
 import { chevronTexture } from './textures';
 
@@ -16,23 +16,30 @@ const OKADA_COLORS = ['#b01e1e', '#1d3557', '#111111', '#e76f51'];
 /** One InstancedMesh per traffic type; matrices/colours rewritten every frame. */
 export class TrafficRenderer {
   private meshes = new Map<TrafficType, THREE.InstancedMesh>();
+  private glass = new Map<TrafficType, THREE.InstancedMesh>();
   private lightsFront: THREE.InstancedMesh;
   private lightsRear: THREE.InstancedMesh;
   private carColors = TRAFFIC.carColors.map((c) => new THREE.Color(c));
 
   constructor(scene: THREE.Scene, max: number, shadows: boolean) {
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
-    const geos: Record<TrafficType, THREE.BufferGeometry> = {
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.85 });
+    const geos: Record<TrafficType, VehicleGeo> = {
       danfo: danfoGeometry(), car: carGeometry(), okada: okadaGeometry([1, 1, 1]), keke: kekeGeometry(), bus: busGeometry([1, 1, 1]), truck: truckGeometry([1, 1, 1]),
     };
-    for (const [t, g] of Object.entries(geos) as [TrafficType, THREE.BufferGeometry][]) {
-      const m = new THREE.InstancedMesh(g, mat, max);
+    for (const [t, g] of Object.entries(geos) as [TrafficType, VehicleGeo][]) {
+      const m = new THREE.InstancedMesh(g.body, paint, max);
       m.count = 0;
       m.castShadow = shadows;
       m.frustumCulled = false;
       m.setColorAt(0, col.set(1, 1, 1));
       scene.add(m);
       this.meshes.set(t, m);
+      const gm = new THREE.InstancedMesh(g.glass, glassMat, max);
+      gm.count = 0;
+      gm.frustumCulled = false;
+      scene.add(gm);
+      this.glass.set(t, gm);
     }
     const lg = new THREE.PlaneGeometry(0.35, 0.18);
     this.lightsFront = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: 0xfff4d6, side: THREE.DoubleSide }), max * 2);
@@ -56,6 +63,7 @@ export class TrafficRenderer {
       o3.scale.set(1, 1, 1);
       o3.updateMatrix();
       m.setMatrixAt(i, o3.matrix);
+      this.glass.get(a.type)!.setMatrixAt(i, o3.matrix);
       switch (a.type) {
         case 'car': m.setColorAt(i, this.carColors[a.color % this.carColors.length]); break;
         case 'bus': m.setColorAt(i, col.set(BUS_COLORS[a.color % BUS_COLORS.length])); break;
@@ -79,6 +87,10 @@ export class TrafficRenderer {
         }
       }
     }
+    for (const [t, gm] of this.glass) {
+      gm.count = counts.get(t) ?? 0;
+      gm.instanceMatrix.needsUpdate = true;
+    }
     for (const [t, m] of this.meshes) {
       m.count = counts.get(t) ?? 0;
       m.instanceMatrix.needsUpdate = true;
@@ -95,17 +107,23 @@ export class TrafficRenderer {
 const CLOTH = ['#d62828', '#f77f00', '#fcbf49', '#2a9d8f', '#264653', '#e9c46a', '#6a4c93', '#1982c4', '#8ac926', '#ffffff', '#3a3a3a', '#8d99ae', '#b5838d', '#006d77', '#bc6c25', '#2b2d42'].map((c) => new THREE.Color(c));
 const SKIN = ['#3b2417', '#4a2e1c', '#5c3a24', '#6f4a2f'].map((c) => new THREE.Color(c));
 
+const TROUSERS = ['#1f2430', '#2b2b2b', '#3b3a36', '#4a4f5a', '#1c3557', '#5a4632', '#6b6b6b'].map((c) => new THREE.Color(c));
+
 export class PedRenderer {
   private cloth: THREE.InstancedMesh;
   private skin: THREE.InstancedMesh;
+  private legL: THREE.InstancedMesh;
+  private legR: THREE.InstancedMesh;
   private beacons: THREE.InstancedMesh;
 
   constructor(scene: THREE.Scene, private max: number, shadows: boolean) {
-    const { cloth, skin } = personGeometries();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const { cloth, skin, leg } = personGeometries();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     this.cloth = new THREE.InstancedMesh(cloth, mat, max);
-    this.skin = new THREE.InstancedMesh(skin, mat, max);
-    for (const m of [this.cloth, this.skin]) {
+    this.skin = new THREE.InstancedMesh(skin, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), max);
+    this.legL = new THREE.InstancedMesh(leg, mat, max);
+    this.legR = new THREE.InstancedMesh(leg, mat, max);
+    for (const m of [this.cloth, this.skin, this.legL, this.legR]) {
       m.count = 0;
       m.frustumCulled = false;
       m.castShadow = shadows;
@@ -122,17 +140,29 @@ export class PedRenderer {
 
   update(peds: Ped[], time: number) {
     let n = 0, b = 0;
+    o3.rotation.order = 'YXZ';
     for (const p of peds) {
       if (n >= this.max) break;
-      const bob = p.moving ? Math.abs(Math.sin(p.phase)) * 0.06 : 0;
+      const swing = p.moving ? Math.sin(p.phase) * 0.55 : 0;
+      const bob = p.moving ? Math.abs(Math.cos(p.phase)) * 0.045 : 0;
       o3.position.set(p.x, bob, p.z);
-      o3.rotation.set(0, p.heading, p.moving ? Math.sin(p.phase) * 0.04 : 0);
+      o3.rotation.set(p.moving ? 0.05 : 0, p.heading, 0);
       o3.scale.setScalar(p.scale);
       o3.updateMatrix();
       this.cloth.setMatrixAt(n, o3.matrix);
       this.skin.setMatrixAt(n, o3.matrix);
       this.cloth.setColorAt(n, CLOTH[p.cloth % CLOTH.length]);
       this.skin.setColorAt(n, SKIN[p.skin % SKIN.length]);
+      const trouser = TROUSERS[(p.cloth * 7 + p.skin) % TROUSERS.length];
+      const c = Math.cos(p.heading), sn = Math.sin(p.heading);
+      for (const [mesh, side, sw] of [[this.legL, 1, swing], [this.legR, -1, -swing]] as [THREE.InstancedMesh, number, number][]) {
+        const hx = 0.1 * side * p.scale;
+        o3.position.set(p.x + c * hx, HIP_HEIGHT * p.scale + bob, p.z - sn * hx);
+        o3.rotation.set(sw, p.heading, 0);
+        o3.updateMatrix();
+        mesh.setMatrixAt(n, o3.matrix);
+        mesh.setColorAt(n, trouser);
+      }
       if ((p.kind === 'passenger' || p.kind === 'customer') && b < 8) {
         o3.position.set(p.x, 2.4 + Math.sin(time * 3) * 0.12, p.z);
         o3.rotation.set(0, time * 2, 0);
@@ -142,9 +172,9 @@ export class PedRenderer {
       }
       n++;
     }
-    this.cloth.count = this.skin.count = n;
+    this.cloth.count = this.skin.count = this.legL.count = this.legR.count = n;
     this.beacons.count = b;
-    for (const m of [this.cloth, this.skin, this.beacons]) {
+    for (const m of [this.cloth, this.skin, this.legL, this.legR, this.beacons]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }

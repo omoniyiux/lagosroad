@@ -1,0 +1,25 @@
+{
+  "_note": "Driver tiers, XP and daily quests. Perks apply multiplicatively to offer rate and fares.",
+  "tiers": [
+    { "id": "learner",  "name": "Learner",       "xp": 0,    "badge": "#b08d57", "offerRate": 1.0,  "fareBonus": 0,    "perk": "Start earning. Keep your stars high." },
+    { "id": "warrior",  "name": "Road Warrior",  "xp": 250,  "badge": "#9aa4ad", "offerRate": 1.12, "fareBonus": 0.05, "perk": "+12% more offers, +5% fares" },
+    { "id": "oga",      "name": "Garage Oga",    "xp": 800,  "badge": "#e0b020", "offerRate": 1.25, "fareBonus": 0.1,  "perk": "+25% more offers, +10% fares" },
+    { "id": "legend",   "name": "Lagos Legend",  "xp": 1800, "badge": "#58d6ff", "offerRate": 1.4,  "fareBonus": 0.15, "perk": "+40% more offers, +15% fares" }
+  ],
+  "xp": { "perJob": 20, "perStar": 6, "perKm": 5, "questBonus": 60 },
+  "streak": { "bonusPerStep": 0.05, "maxBonus": 0.25 },
+  "tips": { "5": [0.6, 0.1, 0.25], "4": [0.3, 0.05, 0.12], "3": [0.05, 0.03, 0.06] },
+  "quests": [
+    { "id": "rides3",     "kind": "rides",      "target": 3,    "text": "Complete 3 rides",                        "reward": 1500 },
+    { "id": "rides5",     "kind": "rides",      "target": 5,    "text": "Complete 5 rides",                        "reward": 2500 },
+    { "id": "food2",      "kind": "deliveries", "target": 2,    "text": "Deliver 2 food orders",                   "reward": 1500, "needsDelivery": true },
+    { "id": "garage2",    "kind": "zonePickup", "target": 2,    "zone": "garage", "text": "Pick up 2 passengers at Ikorodu Garage", "reward": 1200 },
+    { "id": "stars3",     "kind": "fiveStars",  "target": 3,    "text": "Earn three 5★ ratings",                   "reward": 2000 },
+    { "id": "earn8k",     "kind": "earn",       "target": 8000, "text": "Earn ₦8,000 today",                       "reward": 2000 },
+    { "id": "rush2",      "kind": "rushHour",   "target": 2,    "text": "Finish 2 jobs in evening rush (4–8 PM)",  "reward": 1800 },
+    { "id": "rain1",      "kind": "rain",       "target": 1,    "text": "Finish a job in the rain",                "reward": 1000 },
+    { "id": "ketu1",      "kind": "ketu",       "target": 1,    "text": "Take a passenger to Ketu",                "reward": 2500 },
+    { "id": "streak4",    "kind": "streak",     "target": 4,    "text": "Reach a 4-job streak",                    "reward": 2000 },
+    { "id": "clean3",     "kind": "noCrash",    "target": 3,    "text": "Finish 3 jobs without a crash",           "reward": 1500 }
+  ]
+}

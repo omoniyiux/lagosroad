@@ -5,7 +5,8 @@ import type { StaticCollider } from '../world/collider';
 import type { BuildingData, EdgeData, WorldData } from '../world/types';
 import type { IdleSpot } from '../sim/pedestrians';
 import { GeoBuilder, hex, shade, type RGB } from './geo';
-import { noiseTexture, signAtlas, signUV, SIGNS } from './textures';
+import { signAtlas, signUV, SIGNS } from './textures';
+import { asphaltTexture, groundTexture, plasterTexture, worldProjectedMaterial } from './materials';
 import { carGeometry, danfoGeometry } from './meshes';
 
 type V3 = [number, number, number];
@@ -35,6 +36,7 @@ interface ChunkBuilders {
   bld: GeoBuilder;
   sign: GeoBuilder;
   glow: GeoBuilder;
+  glass: GeoBuilder;
 }
 
 export interface Chunk {
@@ -62,6 +64,7 @@ export interface BuiltWorld {
     glow: THREE.MeshBasicMaterial;
     lamp: THREE.MeshStandardMaterial;
     water: THREE.MeshStandardMaterial;
+    glass: THREE.MeshStandardMaterial;
   };
   nightOnly: THREE.Object3D[];
   stats: { triangles: number; buildings: number; props: number };
@@ -77,14 +80,14 @@ export function buildWorld(world: WorldData, g: RoadGraph, collider: StaticColli
     const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
     const k = `${cx},${cz}`;
     let c = chunkMap.get(k);
-    if (!c) chunkMap.set(k, (c = { cx, cz, road: new GeoBuilder(true), bld: new GeoBuilder(), sign: new GeoBuilder(true), glow: new GeoBuilder() }));
+    if (!c) chunkMap.set(k, (c = { cx, cz, road: new GeoBuilder(true), bld: new GeoBuilder(), sign: new GeoBuilder(true), glow: new GeoBuilder(), glass: new GeoBuilder() }));
     return c;
   };
 
-  const roadTex = noiseTexture(256, 3, 0.28, 60);
   const materials = {
-    road: new THREE.MeshStandardMaterial({ vertexColors: true, map: roadTex, roughness: 0.93, metalness: 0 }),
-    building: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }),
+    road: worldProjectedMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }, asphaltTexture(), 7, 0.85),
+    building: worldProjectedMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }, plasterTexture(), 4, 0.9),
+    glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.75, envMapIntensity: 1.2 }),
     sign: new THREE.MeshStandardMaterial({ map: signAtlas(), roughness: 0.75, emissive: new THREE.Color(0, 0, 0) }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: new THREE.Color(1, 0.8, 0.45), emissiveIntensity: 0 }),
@@ -92,6 +95,8 @@ export function buildWorld(world: WorldData, g: RoadGraph, collider: StaticColli
   };
   materials.sign.emissiveMap = materials.sign.map;
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const vehiclePaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 });
+  const vehicleGlass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.85 });
 
   let triangles = 0;
   const { minX, maxX, minZ, maxZ } = world.meta.bounds;
@@ -115,8 +120,7 @@ export function buildWorld(world: WorldData, g: RoadGraph, collider: StaticColli
         const c = colAt((xa + xb) / 2, (za + zb) / 2);
         b.quad([xa, 0, za], [xb, 0, za], [xb, 0, zb], [xa, 0, zb], [0, 1, 0], c, [[xa / 30, za / 30], [xb / 30, za / 30], [xb / 30, zb / 30], [xa / 30, zb / 30]]);
       }
-    const groundTex = noiseTexture(256, 11, 0.3, 90);
-    const mesh = new THREE.Mesh(b.build(), new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, roughness: 1 }));
+    const mesh = new THREE.Mesh(b.build(), worldProjectedMaterial({ vertexColors: true, roughness: 1 }, groundTexture(), 9, 0.9));
     mesh.receiveShadow = true;
     mesh.name = 'ground';
     root.add(mesh);
@@ -386,6 +390,7 @@ export function buildWorld(world: WorldData, g: RoadGraph, collider: StaticColli
       group.add(m);
     }
     if (cb.sign.triangles) group.add(new THREE.Mesh(cb.sign.build(), materials.sign));
+    if (cb.glass.triangles) group.add(new THREE.Mesh(cb.glass.build(), materials.glass));
     let glow: THREE.Mesh | null = null;
     if (cb.glow.triangles) {
       glow = new THREE.Mesh(cb.glow.build(), materials.glow);
@@ -511,7 +516,9 @@ export function buildWorld(world: WorldData, g: RoadGraph, collider: StaticColli
     k.box(0, 1.2, 0.81, 1.5, 0.9, 0.02, [0.15, 0.12, 0.1]);
     k.box(0, 2.35, 0.2, 2.3, 0.08, 2.1, [0.5, 0.5, 0.5]);
     addInstanced(k.build(), kiosks, true);
-    addInstanced(danfoGeometry(undefined, true), parkedDanfos, true);
+    const dg = danfoGeometry(undefined, true, true);
+    addInstanced(dg.body, parkedDanfos, true);
+    addInstanced(dg.glass, parkedDanfos, false, vehicleGlass);
     const cars: { x: number; z: number; rot: number; color: RGB }[] = [];
     world.edges.forEach((e, i) => {
       if (e.traffic || e.cls === 'busway') return;
@@ -527,7 +534,9 @@ export function buildWorld(world: WorldData, g: RoadGraph, collider: StaticColli
         collider.addBox(x, z, 0.9, 2.25, rot);
       }
     });
-    addInstanced(carGeometry(), cars, true);
+    const cg = carGeometry(undefined, true);
+    addInstanced(cg.body, cars, true, vehiclePaint);
+    addInstanced(cg.glass, cars, false, vehicleGlass);
   }
 
   return { root, chunks, idleSpots, fuelStations, potholes, materials, nightOnly, stats: { triangles: Math.round(triangles), buildings: world.buildings.length, props } };
@@ -647,7 +656,7 @@ function buildBuilding(
         if (y1 > H - 0.2) continue;
         const P = (tt: number, y: number, oo: number): V3 => [x1 + ux * tt + nx * oo, y, z1 + uz * tt + nz * oo];
         c.bld.quad(P(t - ww / 2 - 0.08, y0 - 0.08, 0.02), P(t + ww / 2 + 0.08, y0 - 0.08, 0.02), P(t + ww / 2 + 0.08, y1 + 0.08, 0.02), P(t - ww / 2 - 0.08, y1 + 0.08, 0.02), out, shade(wall, 1.12));
-        c.bld.quad(P(t - ww / 2, y0, 0.03), P(t + ww / 2, y0, 0.03), P(t + ww / 2, y1, 0.03), P(t - ww / 2, y1, 0.03), out, glass);
+        (h2 < 0.6 ? c.glass : c.bld).quad(P(t - ww / 2, y0, 0.03), P(t + ww / 2, y0, 0.03), P(t + ww / 2, y1, 0.03), P(t - ww / 2, y1, 0.03), out, glass);
         // burglary-proof bars
         for (let b = 1; b < 4; b++) {
           const bt = t - ww / 2 + (ww * b) / 4;

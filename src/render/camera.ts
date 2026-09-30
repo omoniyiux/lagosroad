@@ -57,8 +57,8 @@ export class ChaseCamera {
       height = vehicleHeight * 0.85 + 0.3;
     } else {
       const k = this.mode === 'far' ? 1.7 : 1;
-      dist = (vehicleLength * 1.5 + 4.5 + Math.min(4, Math.abs(speed) * 0.12)) * k;
-      height = (vehicleHeight + 2.2) * k + this.orbitPitch * dist;
+      dist = (vehicleLength * 1.25 + 3.6 + Math.min(3, Math.abs(speed) * 0.1)) * k;
+      height = (vehicleHeight + 1.25) * k + this.orbitPitch * dist;
     }
     // pull in if a building sits between the vehicle and the camera
     if (this.occluded && this.mode !== 'hood') {
@@ -72,7 +72,7 @@ export class ChaseCamera {
       }
     }
     const target = new THREE.Vector3(x - fx * dist, height, z - fz * dist);
-    const lookAt = new THREE.Vector3(x + fx * (this.mode === 'hood' ? 20 : 5), this.mode === 'hood' ? vehicleHeight * 0.8 : vehicleHeight * 0.6, z + fz * (this.mode === 'hood' ? 20 : 5));
+    const lookAt = new THREE.Vector3(x + fx * (this.mode === 'hood' ? 20 : 6), this.mode === 'hood' ? vehicleHeight * 0.8 : vehicleHeight * 0.75, z + fz * (this.mode === 'hood' ? 20 : 5));
     if (!this.initialised) {
       this.pos.copy(target);
       this.look.copy(lookAt);
@@ -88,7 +88,7 @@ export class ChaseCamera {
       this.shake = Math.max(0, this.shake - dt * 1.5);
     }
     this.camera.lookAt(this.look);
-    const fov = 60 + Math.min(12, Math.abs(speed) * 0.35);
+    const fov = 58 + Math.min(14, Math.abs(speed) * 0.4);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov += (fov - this.camera.fov) * damp(3, dt);
       this.camera.updateProjectionMatrix();

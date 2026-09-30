@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ENV, HOODS, PRICING, TRAFFIC, vehicleById, type VehicleConfig, type WeatherKind } from './core/config';
 import { GameClock } from './core/clock';
 import { clamp, damp, formatDistance, formatNaira } from './core/math';
@@ -25,6 +29,10 @@ import { Hud } from './ui/hud';
 import { Input, type Action } from './ui/input';
 import { Menus, touchControls } from './ui/menu';
 import { Minimap, type MapMarker } from './ui/minimap';
+import { AudioEngine } from './audio/audio';
+import { Progression, freshProgression } from './sim/progression';
+import { TripQuality } from './sim/tripQuality';
+import LINES from './data/lines.json';
 
 type Mode = 'menu' | 'play' | 'pause' | 'summary';
 
@@ -44,6 +52,8 @@ export class Game {
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
   chase: ChaseCamera;
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
   env: Environment;
   built: BuiltWorld;
   private trafficR: TrafficRenderer;
@@ -102,6 +112,14 @@ export class Game {
   private simTimes: number[] = [];
   private prevSpeed = 0;
   errors: string[] = [];
+  audio = new AudioEngine();
+  progression: Progression;
+  trips = new TripQuality();
+  /** real-time second each carried job started (for trip-time rating) */
+  private tripStart = new Map<string, number>();
+  private lineCooldown = 0;
+  private brakeCooldown = 0;
+  private lastThrottle = 0;
   /** recent finished jobs (for debugging / automated checks) */
   completedLog: { id: string; kind: string; paid: number; history: string[] }[] = [];
 
@@ -117,9 +135,18 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
+    this.renderer.info.autoReset = false; // count all passes of a frame (composer renders several)
     container.append(this.renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 1200);
     this.chase = new ChaseCamera(this.camera, this.renderer.domElement);
+    if (this.quality === 'high') {
+      const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+      this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 }));
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.2, 0.55, 0.9);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
+    }
     window.addEventListener('resize', () => this.resize());
 
     this.graph = new RoadGraph(world);
@@ -128,7 +155,7 @@ export class Game {
     this.chase.occluded = (x, z) => buildingsOnly.blocked(x, z, 0.4);
     this.built = buildWorld(world, this.graph, this.collider, this.quality);
     this.scene.add(this.built.root);
-    this.env = new Environment(this.scene, this.built, this.quality === 'high');
+    this.env = new Environment(this.scene, this.built, this.quality === 'high', this.renderer);
     this.weather = new WeatherSystem(this.rng, 'sunny');
 
     const maxAgents = TRAFFIC.maxAgents;
@@ -143,6 +170,7 @@ export class Game {
     this.peds = new PedestrianSim(this.graph, this.rng, this.built.idleSpots);
     this.traffic = new TrafficSim(this.graph, this.rng);
     this.jobs = new JobSystem(this.graph, world.pois, this.rng, this.peds, world.meta.exits);
+    this.progression = new Progression(freshProgression(), this.rng);
     this.wireJobs();
 
     const ui = document.createElement('div');
@@ -158,7 +186,13 @@ export class Game {
       pause: () => this.pause(),
       prompt: () => this.onAction('confirm'),
       camera: () => this.chase.cycle(),
+      mute: () => { this.audio.setMuted(!this.audio.muted); this.save(); },
+      horn: (down) => { this.input.hornButton = down; },
     });
+    // browsers only start audio after a gesture
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
     this.minimap = new Minimap(this.hud.minimapSlot, world);
     this.menus = new Menus(ui);
     if (coarse) touchControls(ui, this.input.touch);
@@ -182,6 +216,7 @@ export class Game {
       this.clock.totalMinutes = ENV.startHour * 60;
       this.weather.set('sunny');
       this.shift = 1;
+      this.progression = new Progression(freshProgression(), this.rng);
     }
     this.setVehicle(vehicleId);
     this.spawnAtGarage();
@@ -197,6 +232,8 @@ export class Game {
     this.weather.blend = 1;
     this.shift = d.shift;
     this.goal = d.goal;
+    this.progression = new Progression(d.progression ?? freshProgression(), this.rng);
+    if (d.muted) this.audio.setMuted(true);
     this.setVehicle(d.vehicleId);
     this.body.place(d.x, d.z, d.heading);
     if (this.collider.blocked(d.x, d.z, 1)) this.snapToRoad();
@@ -230,11 +267,16 @@ export class Game {
     this.body = new VehicleBody(this.vehicle);
     if (this.playerMesh) this.scene.remove(this.playerMesh);
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
+    const paintMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.4 });
+    const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.9 });
     const paint = this.vehicle.mesh === 'car' ? ([0.85, 0.85, 0.83] as [number, number, number]) : undefined;
-    const mesh = new THREE.Mesh(vehicleGeometry(this.vehicle.mesh, paint), mat);
-    mesh.castShadow = this.quality === 'high';
-    g.add(mesh);
+    const geo = vehicleGeometry(this.vehicle.mesh, paint);
+    // a child group holds body + glass so roll/pitch can be applied to both
+    const bodyGroup = new THREE.Group();
+    const body = new THREE.Mesh(geo.body, paintMat);
+    body.castShadow = this.quality === 'high';
+    bodyGroup.add(body, new THREE.Mesh(geo.glass, glassMat));
+    g.add(bodyGroup);
     this.playerMesh = g;
     this.scene.add(g);
   }
@@ -264,6 +306,7 @@ export class Game {
       vehicleId: this.vehicle.id, wallet: this.wallet.balance, stats: this.wallet.stats, fuel: this.body.fuel,
       clockMinutes: this.clock.totalMinutes, weather: this.weather.kind, weatherRemaining: this.weather.remaining,
       x: this.body.x, z: this.body.z, heading: this.body.heading, goal: this.goal, shift: this.shift,
+      progression: this.progression.s, muted: this.audio.muted,
     });
   }
 
@@ -291,29 +334,92 @@ export class Game {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.composer?.setSize(window.innerWidth, window.innerHeight);
   }
 
   // ================================================================ jobs + actions
 
   private wireJobs() {
     const ev = this.jobs.events;
+    ev.on('offer', () => { if (this.mode === 'play') this.audio.offer(); });
     ev.on('accepted', (j) => {
       this.focusId = j.id;
+      this.audio.accept();
       this.hud.toast('info', j.kind === 'ride' ? `Going to pick up ${j.who}` : `Head to ${j.restaurant!.name}`, j.pickup.label);
     });
     ev.on('stage', ({ message }) => this.hud.toast('info', message));
-    ev.on('completed', ({ job, paid, breakdown }) => {
-      this.wallet.earn(paid, job.kind);
-      this.completedLog.push({ id: job.id, kind: job.kind, paid, history: [...job.history] });
-      this.hud.toast('good', `+${formatNaira(paid)}  ${job.kind === 'ride' ? `${job.who} dropped off` : `${job.who} got their food`}`, breakdown);
-      if (this.focusId === job.id) this.focusId = null;
-      this.save();
-    });
+    ev.on('completed', ({ job, paid }) => this.onJobCompleted(job, paid));
     ev.on('failed', (f) => {
       this.wallet.stats.failed++;
+      this.progression.jobFailed();
+      this.trips.drop(f.job.id);
+      this.tripStart.delete(f.job.id);
+      this.audio.fail();
       this.hud.failure(f.what, f.why, f.next);
       if (this.focusId === f.job.id) this.focusId = null;
     });
+  }
+
+  /** Rate the trip, add tip/streak/quest money, award XP and show the payout sheet. */
+  private onJobCompleted(job: Job, paid: number) {
+    const streakBonusFrac = this.progression.streakBonus();
+    const started = this.tripStart.get(job.id) ?? this.now;
+    this.tripStart.delete(job.id);
+    const expected = Math.max(30, job.tripMin * 60 * 1.35);
+    const lateBy = job.kind === 'delivery' ? job.late ?? 0 : 0;
+    const crashed = (this.trips.get(job.id)?.crashes ?? 0) > 0;
+    const verdict = this.trips.finish(job.id, (this.now - started) / expected + (lateBy > 30 ? 0.6 : 0), (a) => this.rng.pick(a));
+    const fare = job.kind === 'ride' ? job.pay : Math.max(0, paid - (job.tip ?? 0));
+    const tip = job.kind === 'ride' ? this.progression.tip(verdict.stars, job.pay) : job.tip ?? 0;
+    const streakBonus = Math.round((fare * streakBonusFrac) / 50) * 50;
+    const zone = zoneAt(job.pickup.loc.x, job.pickup.loc.z);
+    this.wallet.earn(paid, job.kind);
+    const extra = (job.kind === 'ride' ? tip : 0) + streakBonus;
+    const reward = this.progression.jobCompleted({
+      kind: job.kind, stars: verdict.stars, km: job.tripKm, zoneId: zone.zone?.id ?? null, hour: this.clock.hour,
+      rain: this.weather.rain > 0.5, ketu: job.dropoff.offMap === 'ketu', crashed,
+      earned: paid + extra,
+    });
+    this.wallet.bonus(extra + reward.questCash);
+    const lines: { label: string; amount: number }[] = [
+      { label: job.kind === 'ride' ? (job.surge > 1.01 ? `Fare (surge ×${job.surge.toFixed(2)})` : 'Fare') : 'Delivery pay', amount: fare },
+    ];
+    if (job.kind === 'delivery' && job.pay - fare > 0) lines.push({ label: 'Late penalty', amount: -(job.pay - fare) });
+    if (tip) lines.push({ label: 'Tip', amount: tip });
+    if (streakBonus) lines.push({ label: `Streak bonus (+${Math.round(streakBonusFrac * 100)}%)`, amount: streakBonus });
+    for (const q of reward.questsDone) lines.push({ label: `Quest: ${q.text}`, amount: q.reward });
+    const total = lines.reduce((a, l) => a + l.amount, 0);
+    const pool = job.kind === 'delivery' ? (verdict.stars >= 4 ? LINES.food : LINES.foodLate) : verdict.stars >= 4 ? LINES.happy : verdict.stars === 3 ? LINES.ok : LINES.angry;
+    this.completedLog.push({ id: job.id, kind: job.kind, paid, history: [...job.history] });
+    this.hud.payout({
+      headline: job.kind === 'ride' ? 'Trip complete' : 'Delivered', who: job.who, kind: job.kind, total, lines,
+      stars: verdict.stars, compliment: verdict.compliment, complaint: verdict.complaint, quote: this.rng.pick(pool),
+      xp: reward.xp, tier: this.progression.tier(), tierProgress: this.progression.tierProgress(), streak: reward.streak,
+    });
+    this.audio.cash();
+    if (reward.tierUp) {
+      this.audio.fanfare();
+      this.hud.celebration(`${reward.tierUp.name}!`, `You've been promoted.<br><b>${reward.tierUp.perk}</b>`, reward.tierUp.badge);
+    } else if (reward.questsDone.length) {
+      this.audio.fanfare();
+      this.hud.toast('good', `Quest complete: ${reward.questsDone[0].text}`, `+${formatNaira(reward.questsDone[0].reward)} bonus`);
+    }
+    if (this.focusId === job.id) this.focusId = null;
+    this.save();
+  }
+
+  /** Jobs currently carrying a passenger or food (trip quality applies to these). */
+  private carrying(): Job[] {
+    return this.jobs.active.filter((j) => j.state === 'IN_TRANSIT' || j.state === 'PASSENGER_EXITING' || j.state === 'DRIVING_TO_CUSTOMER' || j.state === 'ARRIVED_AT_CUSTOMER' || j.state === 'DELIVERY_HANDOFF');
+  }
+
+  /** A passenger on board reacts (throttled so it never spams). */
+  private react(pool: string[], mood: 'good' | 'bad' | 'info') {
+    if (this.lineCooldown > 0) return;
+    const rider = this.carrying().find((j) => j.kind === 'ride');
+    if (!rider) return;
+    this.lineCooldown = 6;
+    this.hud.say(rider.who, this.rng.pick(pool), mood);
   }
 
   private ctx(): JobContext {
@@ -321,6 +427,7 @@ export class Game {
     return {
       now: this.now, hour: this.clock.hour, px: this.body.x, pz: this.body.z, heading: this.body.heading, speed: this.body.speed,
       vehicle: this.vehicle, weatherDemand: this.weather.effect.demand, rain: this.weather.rain, goal: goalPlace?.loc ?? null,
+      fareMultiplier: this.progression.fareMultiplier(), offerRate: this.progression.offerRate(),
     };
   }
 
@@ -507,12 +614,22 @@ export class Game {
       ? autopilotInput(this.body, this.route, this.routeProg, 11, this.vehicle.mesh === 'okada' ? 1 : 1.7, this.apOvertake > 0)
       : this.input.read(dt);
     this.input.enabled = !this.autopilot;
+    this.lastThrottle = drive.throttle;
     this.acc += dt;
+    const v0 = this.body.speed;
     while (this.acc >= FIXED_DT) {
       this.acc -= FIXED_DT;
       this.physicsStep(drive, eff.grip);
     }
     this.wallet.stats.distanceKm = this.body.odometer / 1000;
+    // harsh braking with someone on board
+    this.lineCooldown -= dt;
+    this.brakeCooldown -= dt;
+    const decel = (v0 - this.body.speed) / Math.max(dt, 1e-3);
+    if (decel > 7.5 && v0 > 6 && this.brakeCooldown <= 0) {
+      this.brakeCooldown = 3;
+      if (this.trips.event(this.carrying().map((j) => j.id), 'brake')) this.react(LINES.brake, 'bad');
+    }
 
     // --- world sims
     const zone = zoneAt(this.body.x, this.body.z);
@@ -530,7 +647,17 @@ export class Game {
     this.peds.update(dt, { px: this.body.x, pz: this.body.z, pvx: this.body.vx, pvz: this.body.vz, target: Math.min(this.quality === 'high' ? 140 : 70, Math.round(75 * timeMultiplier('pedestrians', hour) * (0.35 + zone.pedestrians) * qf * (night ? 0.5 : 1))) });
 
     // --- jobs + economy
+    if (this.progression.ensureDay(this.clock.day, this.vehicle.canDeliver) && this.clock.totalMinutes > ENV.startHour * 60 + 5) {
+      this.hud.toast('info', `Day ${this.clock.day}: new quests`, this.progression.s.quests.map((q) => q.text).join(' · '));
+    }
     this.jobs.update(dt, this.ctx());
+    // trips start when the passenger/food is on board
+    for (const j of this.carrying()) {
+      if (this.trips.has(j.id)) continue;
+      this.trips.start(j.id);
+      this.tripStart.set(j.id, this.now);
+      if (j.kind === 'ride') { this.lineCooldown = 0; this.react(LINES.board, 'info'); }
+    }
     const pen = this.jobs.takePenalty();
     if (pen) this.wallet.penalise(pen);
     if (this.focusId && !this.jobs.active.some((j) => j.id === this.focusId)) this.focusId = null;
@@ -567,6 +694,10 @@ export class Game {
           b.vz *= 1 - loss;
           this.chase.shake = Math.min(0.5, 0.15 + Math.abs(b.speed) * 0.02);
           this.potholeCooldown = 0.6;
+          this.audio.thud();
+          // hitting a pothole slowly barely hurts; flying over it at speed does
+          const sev = (1 - this.vehicle.roughTolerance * 0.6) * Math.min(1, Math.max(0, (Math.abs(b.speed) - 4) / 8));
+          if (sev > 0.05 && this.trips.event(this.carrying().map((j) => j.id), 'pothole', sev)) this.react(LINES.pothole, 'bad');
           break;
         }
       }
@@ -617,6 +748,13 @@ export class Game {
     this.bumpCooldown -= FIXED_DT;
     if (impact > 3.5) {
       this.chase.shake = Math.min(0.8, impact * 0.08);
+      if (this.bumpCooldown <= 0) {
+        this.audio.crash(impact);
+        if (this.trips.event(this.carrying().map((j) => j.id), 'crash', Math.min(1.5, impact / 6))) {
+          this.lineCooldown = 0;
+          this.react(LINES.crash, 'bad');
+        }
+      }
       if (this.bumpCooldown <= 0 && impact > 6) {
         this.bumpCooldown = 4;
         this.hud.toast('bad', 'Ouch! Careful', 'Crashes slow you down and passengers hate them.');
@@ -722,6 +860,13 @@ export class Game {
       child.rotation.z += (lean - child.rotation.z) * damp(6, dt);
     }
     this.chase.update(dt, b.x, b.z, b.heading, b.speed, this.vehicle.length, this.vehicle.height, this.input.lookBack);
+    if (this.audio.ready) {
+      const zs = zoneAt(b.x, b.z);
+      this.audio.update(dt, {
+        speed: this.mode === 'play' ? b.speed : 0, throttle: this.mode === 'play' ? this.lastThrottle : 0, kind: this.vehicle.mesh,
+        ambience: zs.pedestrians * timeMultiplier('pedestrians', this.clock.hour), rain: this.weather.rain, horn: this.mode === 'play' && this.input.horn,
+      });
+    }
 
     const focus = new THREE.Vector3(b.x, 0, b.z);
     this.env.update(dt, this.clock.hour, this.weather.cloud, this.weather.rain, eff.fog, focus, this.camera);
@@ -773,7 +918,11 @@ export class Game {
       this.arrow.update(0, 0, 0, 0, false, navColor);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset();
+    if (this.composer && this.bloom) {
+      this.bloom.strength = night ? 0.75 : 0.12;
+      this.composer.render(dt);
+    } else this.renderer.render(this.scene, this.camera);
 
     // HUD at ~12 Hz
     this.hudClock += dt;
@@ -805,6 +954,8 @@ export class Game {
       offers: this.jobs.offers, active: this.jobs.active, focusId: this.focusId ?? (focusJob ? focusJob.id : null), now: this.now,
       goal: this.goal ? 'Ketu' : null, goalDist: this.goal && ketu ? Math.hypot(ketu.loc.x - b.x, ketu.loc.z - b.z) : null,
       prompt: this.promptText(), demandOn: this.demandOn, surge, congestion: this.traffic.congestionAt(b.x, b.z),
+      tier: this.progression.tier(), tierProgress: this.progression.tierProgress(), nextTier: this.progression.nextTier(), xp: this.progression.s.xp,
+      rating: this.progression.rating(), streak: this.progression.s.streak, streakBonus: this.progression.streakBonus(), quests: this.progression.s.quests, muted: this.audio.muted,
     });
     const exits: MapMarker[] = [];
     for (const [id, p] of this.jobs.exits) exits.push({ x: p.loc.x, z: p.loc.z, color: id === 'ketu' ? MARKER_COLOR.exit : '#999', label: id === 'ketu' ? 'Ketu' : 'Sagamu' });
@@ -860,6 +1011,7 @@ export class Game {
       pause: () => this.pause(),
       save: () => this.save(),
       hoods: HOODS.zones.map((z) => z.name),
+      progression: () => ({ ...this.progression.s, tier: this.progression.tier().name, rating: this.progression.rating() }),
     };
   }
 }

@@ -137,6 +137,9 @@ export interface JobContext {
   rain: number;
   /** player's heading goal (e.g. Ketu exit), if set */
   goal?: RoadLoc | null;
+  /** progression perks: fare multiplier and offer-rate multiplier */
+  fareMultiplier?: number;
+  offerRate?: number;
 }
 
 /** Interface the pedestrian sim implements so passengers visibly walk. */
@@ -276,7 +279,7 @@ export class JobSystem {
     let km = trip.length / 1000, min = trip.time / 60;
     if (dropoff.offMap === 'ketu') { km += ketu.extraKm; min += ketu.extraMin; }
     const surge = this.surge(ctx, pickup.loc.x, pickup.loc.z);
-    const pay = passengerFare(PRICING.fareProfiles[ctx.vehicle.fareProfile], km, min, surge);
+    const pay = roundMoney(passengerFare(PRICING.fareProfiles[ctx.vehicle.fareProfile], km, min, surge) * (ctx.fareMultiplier ?? 1));
     return this.finishOffer(ctx, 'ride', pickup, dropoff, trip, surge, pay, this.rng.pick(PASSENGER_NAMES), ptype.label, { ptype });
   }
 
@@ -300,7 +303,7 @@ export class JobSystem {
     const trip = this.route(rp.loc, customer.loc, ctx.vehicle);
     if (!trip || trip.length < 250) return null;
     const surge = this.surge(ctx, rp.loc.x, rp.loc.z);
-    const pay = deliveryPayout(trip.length / 1000, surge);
+    const pay = roundMoney(deliveryPayout(trip.length / 1000, surge) * (ctx.fareMultiplier ?? 1));
     const job = this.finishOffer(ctx, 'delivery', rp, customer, trip, surge, pay, this.rng.pick(CUSTOMER_NAMES), this.rng.pick(FOODS), { restaurant });
     return job;
   }
@@ -428,7 +431,7 @@ export class JobSystem {
     if (this.offerClock <= 0) {
       const zs = zoneAt(ctx.px, ctx.pz);
       const demand = Math.max(0.25, ((zs.passengerDemand * timeMultiplier('passenger', ctx.hour, zs.zone) + zs.deliveryDemand * timeMultiplier('delivery', ctx.hour, zs.zone)) / 2) * ctx.weatherDemand);
-      this.offerClock = (this.opts.offerInterval / demand) * this.rng.range(0.6, 1.4);
+      this.offerClock = (this.opts.offerInterval / (demand * (ctx.offerRate ?? 1))) * this.rng.range(0.6, 1.4);
       if (this.offers.length < this.opts.maxOffers) {
         const deliveryShare = ctx.vehicle.canDeliver ? 0.4 * (timeMultiplier('delivery', ctx.hour) / Math.max(0.2, timeMultiplier('passenger', ctx.hour))) : 0;
         const wantDelivery = this.rng.chance(Math.min(0.7, deliveryShare));

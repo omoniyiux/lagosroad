@@ -43,6 +43,14 @@ export class Input {
     return codes.some((c) => this.keys.has(c));
   }
 
+  /** horn held (keyboard G / gamepad L-stick click / on-screen button) */
+  hornButton = false;
+  get horn(): boolean {
+    const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    const pad = pads && Array.from(pads).find((p) => p && p.connected);
+    return this.enabled && (this.keys.has('KeyG') || this.hornButton || !!pad?.buttons[10]?.pressed);
+  }
+
   read(dt: number): DriveInput {
     if (!this.enabled) return { throttle: 0, brake: 0, steer: 0, handbrake: false };
     let throttle = this.k('KeyW', 'ArrowUp') || this.touch.gas ? 1 : 0;

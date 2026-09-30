@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltWorld } from './worldBuilder';
+import { SkyEnvironment } from './materials';
 
 const SKY_VERT = `
 varying vec3 vDir;
@@ -10,12 +11,29 @@ void main() {
 }`;
 const SKY_FRAG = `
 uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunColor; uniform float sunSize;
+uniform float cloud; uniform float time; uniform vec3 cloudColor;
 varying vec3 vDir;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
 void main() {
-  float h = clamp(vDir.y, -0.1, 1.0);
+  vec3 d = normalize(vDir);
+  float h = clamp(d.y, -0.1, 1.0);
   vec3 col = mix(horizon, top, pow(max(h, 0.0), 0.55));
-  float s = max(dot(normalize(vDir), sunDir), 0.0);
+  float s = max(dot(d, sunDir), 0.0);
   col += sunColor * (pow(s, 900.0 / sunSize) * 1.4 + pow(s, 12.0) * 0.18);
+  if (d.y > 0.0) {
+    vec2 uv = d.xz / (d.y + 0.12) * 1.3 + vec2(time * 0.004, time * 0.0015);
+    float n = fbm(uv);
+    float cover = mix(0.62, 0.32, cloud);
+    float c = smoothstep(cover, cover + 0.22, n) * smoothstep(0.0, 0.18, d.y);
+    vec3 lit = cloudColor * (0.85 + 0.35 * pow(s, 4.0));
+    col = mix(col, lit, c * 0.92);
+  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -60,12 +78,16 @@ export class Environment {
   private rainPos: Float32Array;
   private night = false;
   isNight = false;
+  private skyEnv: SkyEnvironment | null;
+  private envKey = '';
+  private time = 0;
 
-  constructor(private scene: THREE.Scene, private world: BuiltWorld, private shadows: boolean) {
+  constructor(private scene: THREE.Scene, private world: BuiltWorld, private shadows: boolean, renderer?: THREE.WebGLRenderer) {
+    this.skyEnv = renderer ? new SkyEnvironment(renderer) : null;
     this.skyMat = new THREE.ShaderMaterial({
       vertexShader: SKY_VERT,
       fragmentShader: SKY_FRAG,
-      uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunColor: { value: new THREE.Color() }, sunSize: { value: 1 } },
+      uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunColor: { value: new THREE.Color() }, sunSize: { value: 1 }, cloud: { value: 0 }, time: { value: 0 }, cloudColor: { value: new THREE.Color(1, 1, 1) } },
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
@@ -129,6 +151,22 @@ export class Environment {
     this.skyMat.uniforms.sunDir.value.copy(dir);
     this.skyMat.uniforms.sunColor.value.copy(sunCol).multiplyScalar(moon ? 0.3 : 1 - cloud * 0.9);
     this.sky.position.copy(camera.position);
+    this.time += dt;
+    this.skyMat.uniforms.cloud.value = cloud;
+    this.skyMat.uniforms.time.value = this.time;
+    const cloudCol = new THREE.Color(1, 0.98, 0.95).lerp(grey, 0.35 + cloud * 0.4);
+    if (moon) cloudCol.multiplyScalar(0.25);
+    else cloudCol.lerp(sunCol, 0.25);
+    this.skyMat.uniforms.cloudColor.value.copy(cloudCol);
+
+    // reflections: rebuild the environment map when light changes noticeably
+    const sunI0 = lerpNum(hour, (k) => k.sunI) * (1 - cloud * 0.55);
+    const key = `${Math.round(hour * 4)}:${Math.round(cloud * 5)}`;
+    if (this.skyEnv && key !== this.envKey) {
+      this.envKey = key;
+      this.scene.environment = this.skyEnv.update(top, horizon, dir, sunCol, moon ? 0 : sunI0 * 0.6);
+    }
+    this.scene.environmentIntensity = 0.25 + Math.min(1, sunI0 / 2.5) * 0.75;
 
     const sunI = lerpNum(hour, (k) => k.sunI) * (1 - cloud * 0.55);
     this.sun.intensity = sunI;

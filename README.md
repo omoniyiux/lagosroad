@@ -34,6 +34,7 @@ npm run dev          # http://localhost:5173  (add ?q=low for the mobile tier)
 | Cancel job / switch job | `X` / `Tab` | | tap card |
 | Heading to Ketu, demand map | `H`, `M` | d-pad | chips |
 | Refuel, back to road, camera | `F`, `R`, `C` (or drag mouse) | Y = camera | |
+| Horn | `G` | L-stick click | 📣 |
 | Pause (autosaves) | `Esc` | Start | ‖ |
 
 ## What's in the slice
@@ -53,6 +54,9 @@ npm run dev          # http://localhost:5173  (add ?q=low for the mobile tier)
   vehicle, filling stations, roadside jerrycan rescue.
 - **Environment**: day/night cycle, sunny/overcast/rain weather affecting grip, traffic and demand.
 - **Save/load**: autosave to localStorage; *Continue* on the title screen.
+- **Driver career**: passenger stars from how you drive (slow down for potholes!), tips, pidgin
+  reactions, payout sheet, streak bonuses, daily quests, tiers (Learner → Lagos Legend) with perks.
+- **Sound**: synthesized engine, horn (`G`), chimes, ka-ching, rain and city ambience.
 
 Everything gameplay-related is data in `src/data/*.json` (vehicles, pricing, neighbourhoods,
 restaurants, passengers, traffic, environment).

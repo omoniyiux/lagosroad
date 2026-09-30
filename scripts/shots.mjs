@@ -62,6 +62,13 @@ await session({ ...devices['iPhone 13'], hasTouch: true, isMobile: true }, 'http
   await page.screenshot({ path: `${OUT}/mobile.png` });
 });
 
+await session({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: devices['iPhone 13'].userAgent }, 'http://localhost:5198/', async (page) => {
+  await page.tap('text=New shift');
+  await page.tap('.vehicle-card[data-id="danfo"]');
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: `${OUT}/mobile-landscape.png` });
+});
+
 console.log(errors.length ? `ERRORS:\n${errors.join('\n')}` : 'no runtime errors');
 await browser.close();
 await server.close();

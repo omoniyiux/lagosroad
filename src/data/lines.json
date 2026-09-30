@@ -1,0 +1,13 @@
+{
+  "_note": "Things Lagos passengers and customers say. Picked at random per event.",
+  "board": ["Oga, good morning o!", "Abeg, make we dey go.", "Driver, how far? Make we move.", "I don late small, abeg run am.", "Thank God you come quick.", "Wetin be the fare? No wahala, make we go."],
+  "crash": ["Ahn ahn! Driver, take am easy o!", "Jesus! You wan kill person?", "Oga, na person you carry, no be cement!", "Haba! Slow down abeg!"],
+  "pothole": ["Wahala! This pothole ehn…", "My back o! This road no good.", "Government should fix this road sha.", "Na so this road bad since."],
+  "brake": ["Ehn! Gently now.", "Driver, why you dey jam brake like that?"],
+  "slow": ["We never reach? Traffic don finish me.", "Oga, this one wey you dey drive like tortoise…", "Abeg try find shortcut."],
+  "happy": ["Thank you, God bless you!", "You try well well. Enjoy your day!", "Sharp driver! I go call you again.", "E choke! Correct driving."],
+  "ok": ["Thank you driver.", "We don reach, thanks.", "Alright, bye bye."],
+  "angry": ["Next time I go take okada.", "See as you shake my body!", "I no go rate you o."],
+  "food": ["Ah, my food don land! Thank you!", "E still dey hot? You try!", "Correct delivery, thank you."],
+  "foodLate": ["Why e take long like this? Food don cold.", "Hmm. Next time do am fast."]
+}

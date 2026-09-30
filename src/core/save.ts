@@ -1,5 +1,6 @@
 import type { Stats } from '../sim/economy';
 import type { WeatherKind } from './config';
+import type { ProgressionState } from '../sim/progression';
 
 export const SAVE_KEY = 'lagos-mobility-save';
 export const SAVE_VERSION = 1;
@@ -19,6 +20,9 @@ export interface SaveData {
   heading: number;
   goal: string | null;
   shift: number;
+  /** added after v1 shipped; optional so older v1 saves still load */
+  progression?: ProgressionState;
+  muted?: boolean;
 }
 
 export interface KeyValueStore {

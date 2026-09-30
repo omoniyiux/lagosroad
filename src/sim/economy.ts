@@ -56,6 +56,11 @@ export class Wallet {
     if (kind === 'ride') this.stats.rides++;
     else this.stats.deliveries++;
   }
+  /** Extra income (tips, bonuses, quest rewards) that doesn't count as a job. */
+  bonus(n: number) {
+    this.balance += n;
+    this.stats.earned += n;
+  }
   penalise(n: number) {
     this.balance -= n;
     this.stats.penalties += n;
