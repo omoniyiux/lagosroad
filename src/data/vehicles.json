@@ -1,0 +1,52 @@
+{
+  "vehicles": [
+    {
+      "id": "danfo",
+      "name": "Danfo",
+      "blurb": "Yellow Volkswagen-style minibus. Stacks up to 4 passengers going the same way. Thirsty, slow off the line, no food orders.",
+      "mesh": "danfo",
+      "mass": 2300, "engineForce": 7200, "brakeForce": 16000, "maxSpeed": 21,
+      "wheelbase": 2.9, "length": 5.1, "width": 2.0, "height": 2.3,
+      "maxSteer": 0.55, "grip": 0.8, "roughTolerance": 0.55,
+      "tankLitres": 60, "litresPerKm": 0.14, "idleLitresPerMin": 0.012,
+      "maxJobs": 4, "maxPassengers": 4, "canDeliver": false,
+      "fareProfile": "danfo"
+    },
+    {
+      "id": "car",
+      "name": "Toyota Corolla",
+      "blurb": "Balanced ride-hailing car. One passenger at a time, can carry food orders too.",
+      "mesh": "car",
+      "mass": 1250, "engineForce": 6400, "brakeForce": 12500, "maxSpeed": 30,
+      "wheelbase": 2.6, "length": 4.5, "width": 1.8, "height": 1.45,
+      "maxSteer": 0.6, "grip": 0.95, "roughTolerance": 0.45,
+      "tankLitres": 50, "litresPerKm": 0.085, "idleLitresPerMin": 0.008,
+      "maxJobs": 2, "maxPassengers": 1, "canDeliver": true,
+      "fareProfile": "ride"
+    },
+    {
+      "id": "okada",
+      "name": "Okada",
+      "blurb": "Motorcycle. Cheap to run, shrugs off bad roads, filters through traffic. One passenger or food orders. Slips badly in rain.",
+      "mesh": "okada",
+      "mass": 190, "engineForce": 1150, "brakeForce": 1900, "maxSpeed": 25,
+      "wheelbase": 1.35, "length": 2.0, "width": 0.8, "height": 1.2,
+      "maxSteer": 0.7, "grip": 0.85, "roughTolerance": 0.9,
+      "tankLitres": 11, "litresPerKm": 0.028, "idleLitresPerMin": 0.003,
+      "maxJobs": 2, "maxPassengers": 1, "canDeliver": true,
+      "fareProfile": "okada"
+    },
+    {
+      "id": "keke",
+      "name": "Keke Napep",
+      "blurb": "Tricycle. Three passengers, very cheap to run, slow and tippy at speed.",
+      "mesh": "keke",
+      "mass": 420, "engineForce": 1500, "brakeForce": 3600, "maxSpeed": 15,
+      "wheelbase": 1.9, "length": 2.7, "width": 1.35, "height": 1.75,
+      "maxSteer": 0.6, "grip": 0.75, "roughTolerance": 0.75,
+      "tankLitres": 8, "litresPerKm": 0.035, "idleLitresPerMin": 0.004,
+      "maxJobs": 3, "maxPassengers": 3, "canDeliver": false,
+      "fareProfile": "keke"
+    }
+  ]
+}

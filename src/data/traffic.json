@@ -1,0 +1,17 @@
+{
+  "activeRadius": 380,
+  "spawnMin": 150,
+  "despawn": 440,
+  "baseAgents": 38,
+  "maxAgents": 46,
+  "mix": { "danfo": 0.3, "car": 0.3, "okada": 0.2, "keke": 0.1, "bus": 0.04, "truck": 0.06 },
+  "types": {
+    "danfo": { "length": 5.1, "width": 2.0, "speedFactor": 0.95, "accel": 1.6, "decel": 3.5, "headway": 1.1, "minGap": 2.0, "informalStopChance": 0.35 },
+    "car":   { "length": 4.5, "width": 1.8, "speedFactor": 1.0,  "accel": 2.2, "decel": 4.0, "headway": 1.2, "minGap": 2.0, "informalStopChance": 0.03 },
+    "okada": { "length": 2.0, "width": 0.8, "speedFactor": 1.1,  "accel": 2.8, "decel": 5.0, "headway": 0.8, "minGap": 1.2, "informalStopChance": 0.12, "filters": true },
+    "keke":  { "length": 2.7, "width": 1.35,"speedFactor": 0.7,  "accel": 1.4, "decel": 3.5, "headway": 1.2, "minGap": 1.5, "informalStopChance": 0.25 },
+    "bus":   { "length": 11,  "width": 2.5, "speedFactor": 0.85, "accel": 1.1, "decel": 3.0, "headway": 1.6, "minGap": 3.0, "informalStopChance": 0.0 },
+    "truck": { "length": 8,   "width": 2.4, "speedFactor": 0.75, "accel": 0.9, "decel": 2.8, "headway": 1.8, "minGap": 3.0, "informalStopChance": 0.0 }
+  },
+  "carColors": ["#d8d8d8","#1d1f24","#8a8f96","#6b1e1e","#223a5e","#f2f2ef","#3d4a3a","#b8a27a","#2f5f8a","#a3a3a3"]
+}

@@ -1,0 +1,16 @@
+{
+  "currency": "₦",
+  "fuelPricePerLitre": 1050,
+  "startingWallet": 5000,
+  "roundTo": 50,
+  "fareProfiles": {
+    "ride":  { "base": 500, "perKm": 300, "perMin": 25, "minimum": 1200 },
+    "danfo": { "base": 200, "perKm": 140, "perMin": 0,  "minimum": 300 },
+    "okada": { "base": 300, "perKm": 260, "perMin": 10, "minimum": 500 },
+    "keke":  { "base": 200, "perKm": 170, "perMin": 5,  "minimum": 300 }
+  },
+  "delivery": { "base": 700, "perKm": 260, "tipChance": 0.35, "tipMin": 200, "tipMax": 800, "lateGraceSec": 30, "latePenaltyPerSec": 6 },
+  "surge": { "max": 1.8, "rainBonus": 0.35, "nightBonus": 0.15 },
+  "offMapTrips": { "ketu": { "extraKm": 21, "extraMin": 45, "share": 0.1 } },
+  "cancelPenalty": 300
+}

@@ -1,0 +1,15 @@
+{
+  "_note": "Fictional businesses placed at real commercial frontage. Coordinates snap to the nearest road at load.",
+  "restaurants": [
+    { "id": "iya-basira", "name": "Iya Basira Amala Spot", "cuisine": "Amala & ewedu", "x": -170, "z": 470, "prepSec": [40, 80], "popularity": 1.0, "open": [9, 21] },
+    { "id": "suya-junction", "name": "Garage Suya Junction", "cuisine": "Suya", "x": 40, "z": -60, "prepSec": [20, 45], "popularity": 0.9, "open": [16, 24] },
+    { "id": "ofada-hub", "name": "Ofada Hub", "cuisine": "Ofada rice & ayamase", "x": -60, "z": 260, "prepSec": [45, 90], "popularity": 0.8, "open": [8, 20] },
+    { "id": "mama-tolu", "name": "Mama Tolu Buka", "cuisine": "Rice, beans & dodo", "x": 180, "z": 840, "prepSec": [30, 70], "popularity": 0.85, "open": [7, 20] },
+    { "id": "chicken-chips", "name": "Crispy Corner Chicken & Chips", "cuisine": "Fried chicken", "x": -420, "z": -250, "prepSec": [25, 55], "popularity": 0.95, "open": [10, 22] },
+    { "id": "bole-fish", "name": "Bole & Fish Corner", "cuisine": "Roasted plantain & fish", "x": 420, "z": 760, "prepSec": [20, 50], "popularity": 0.7, "open": [11, 22] },
+    { "id": "shawarma", "name": "Ikorodu Shawarma Palace", "cuisine": "Shawarma", "x": 260, "z": -380, "prepSec": [20, 40], "popularity": 0.9, "open": [12, 24] },
+    { "id": "eba-kitchen", "name": "Lagos Road Eba Kitchen", "cuisine": "Eba & egusi", "x": -480, "z": 1180, "prepSec": [35, 75], "popularity": 0.7, "open": [8, 20] }
+  ],
+  "customerNames": ["Tolu","Chidi","Aisha","Kunle","Ngozi","Emeka","Funmi","Bisi","Musa","Seun","Ada","Femi","Kemi","Ibrahim","Blessing","Uche","Tunde","Zainab","Segun","Nkechi","Yemi","Halima","Dayo","Chioma"],
+  "foods": ["Jollof rice & chicken","Amala, ewedu & gbegiri","Suya (₦3k portion)","Ofada rice & ayamase","Fried rice & turkey","Shawarma x2","Bole & fish","Eba & egusi","Moi moi & pap","Chicken & chips"]
+}

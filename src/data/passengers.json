@@ -1,0 +1,12 @@
+{
+  "_note": "Passenger archetypes. boardSec = extra time to get in/out; patience multiplies how long they wait for pickup.",
+  "types": [
+    { "id": "worker",  "label": "Office worker",        "weight": 3, "boardSec": 0.5, "patience": 0.8, "luggage": false, "peakBias": "morning" },
+    { "id": "trader",  "label": "Trader with goods",    "weight": 3, "boardSec": 2.5, "patience": 1.3, "luggage": true },
+    { "id": "student", "label": "Student",              "weight": 2, "boardSec": 0.3, "patience": 0.9, "luggage": false },
+    { "id": "mother",  "label": "Mother with child",    "weight": 1.5, "boardSec": 1.8, "patience": 1.1, "luggage": false },
+    { "id": "artisan", "label": "Artisan with tools",   "weight": 1.2, "boardSec": 1.5, "patience": 1.0, "luggage": true },
+    { "id": "elder",   "label": "Elderly passenger",    "weight": 1, "boardSec": 2.0, "patience": 1.4, "luggage": false }
+  ],
+  "names": ["Mr Adebayo","Mrs Okafor","Tope","Iya Rukayat","Chinedu","Alhaji Musa","Sade","Kelechi","Baba Femi","Aunty Ronke","Ifeanyi","Mama Chika","Tobi","Mr Balogun","Esther","Yusuf"]
+}

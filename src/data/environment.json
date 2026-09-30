@@ -1,0 +1,16 @@
+{
+  "gameMinutesPerRealSecond": 1,
+  "startHour": 7.5,
+  "weather": {
+    "states": {
+      "sunny":    { "minMin": 90, "maxMin": 240, "next": { "sunny": 0.2, "overcast": 0.8 } },
+      "overcast": { "minMin": 45, "maxMin": 150, "next": { "sunny": 0.5, "rain": 0.5 } },
+      "rain":     { "minMin": 25, "maxMin": 90,  "next": { "overcast": 1.0 } }
+    },
+    "effects": {
+      "sunny":    { "grip": 1.0,  "trafficSpeed": 1.0, "demand": 1.0,  "fog": 1.0 },
+      "overcast": { "grip": 0.97, "trafficSpeed": 0.97,"demand": 1.05, "fog": 0.8 },
+      "rain":     { "grip": 0.72, "trafficSpeed": 0.8, "demand": 1.35, "fog": 0.45 }
+    }
+  }
+}

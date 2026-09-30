@@ -1,0 +1,43 @@
+{
+  "_note": "Approximate activity zones anchored on real roads/landmarks (not official boundaries). x = metres east, z = metres south of Ikorodu Garage roundabout. Levels are 0..1.",
+  "default": { "id": "residential", "name": "Ikorodu", "kind": "residential", "density": 0.5, "traffic": 0.4, "pedestrians": 0.4, "passengerDemand": 0.45, "deliveryDemand": 0.4, "restaurants": 0.2, "roadQuality": 0.5 },
+  "zones": [
+    { "id": "garage", "name": "Ikorodu Garage", "kind": "transport", "x": 0, "z": 0, "r": 220,
+      "density": 0.9, "traffic": 1.0, "pedestrians": 1.0, "passengerDemand": 1.0, "deliveryDemand": 0.5, "restaurants": 0.6, "roadQuality": 0.8,
+      "peakHours": [6, 9, 16, 20] },
+    { "id": "terminal", "name": "Ikorodu Road (Bus Terminal)", "kind": "commercial", "x": -300, "z": -200, "r": 280,
+      "density": 0.8, "traffic": 0.9, "pedestrians": 0.8, "passengerDemand": 0.85, "deliveryDemand": 0.55, "restaurants": 0.5, "roadQuality": 0.85,
+      "peakHours": [6, 9, 16, 20] },
+    { "id": "ayangburen", "name": "Ayangburen / Oba's Palace", "kind": "commercial", "x": -150, "z": 520, "r": 300,
+      "density": 0.95, "traffic": 0.8, "pedestrians": 1.0, "passengerDemand": 0.8, "deliveryDemand": 0.7, "restaurants": 0.9, "roadQuality": 0.6,
+      "peakHours": [8, 12, 15, 19] },
+    { "id": "shineshine", "name": "Trade Center / Shine Shine", "kind": "commercial", "x": -40, "z": 200, "r": 160,
+      "density": 0.9, "traffic": 0.8, "pedestrians": 0.9, "passengerDemand": 0.7, "deliveryDemand": 0.6, "restaurants": 0.8, "roadQuality": 0.7,
+      "peakHours": [9, 13, 16, 19] },
+    { "id": "sagamu", "name": "Sagamu Road", "kind": "mixed", "x": 230, "z": -420, "r": 300,
+      "density": 0.6, "traffic": 0.8, "pedestrians": 0.5, "passengerDemand": 0.6, "deliveryDemand": 0.45, "restaurants": 0.35, "roadQuality": 0.75,
+      "peakHours": [6, 9, 16, 20] },
+    { "id": "salvation", "name": "Salvation Army / stream side", "kind": "residential", "x": 560, "z": 80, "r": 330,
+      "density": 0.6, "traffic": 0.35, "pedestrians": 0.45, "passengerDemand": 0.55, "deliveryDemand": 0.6, "restaurants": 0.2, "roadQuality": 0.4,
+      "peakHours": [6, 8, 18, 21] },
+    { "id": "awolowo", "name": "Awolowo Road / Central Mosque", "kind": "mixed", "x": 700, "z": 700, "r": 320,
+      "density": 0.7, "traffic": 0.65, "pedestrians": 0.6, "passengerDemand": 0.65, "deliveryDemand": 0.6, "restaurants": 0.5, "roadQuality": 0.65,
+      "peakHours": [7, 9, 17, 20] },
+    { "id": "itaelewa", "name": "Ita Elewa / Aga", "kind": "residential", "x": 230, "z": 950, "r": 320,
+      "density": 0.75, "traffic": 0.45, "pedestrians": 0.6, "passengerDemand": 0.6, "deliveryDemand": 0.75, "restaurants": 0.35, "roadQuality": 0.45,
+      "peakHours": [6, 8, 18, 21] },
+    { "id": "lagosroad", "name": "Lagos Road (towards Ebute)", "kind": "mixed", "x": -520, "z": 1100, "r": 380,
+      "density": 0.55, "traffic": 0.7, "pedestrians": 0.45, "passengerDemand": 0.55, "deliveryDemand": 0.5, "restaurants": 0.3, "roadQuality": 0.6,
+      "peakHours": [6, 9, 16, 20] },
+    { "id": "igbe", "name": "Igbe Road side", "kind": "residential", "x": 1050, "z": 1250, "r": 400,
+      "density": 0.45, "traffic": 0.3, "pedestrians": 0.3, "passengerDemand": 0.4, "deliveryDemand": 0.55, "restaurants": 0.15, "roadQuality": 0.35,
+      "peakHours": [6, 8, 18, 21] }
+  ],
+  "timeOfDay": {
+    "_note": "Demand multiplier by hour 0..23",
+    "passenger": [0.15,0.1,0.08,0.08,0.2,0.6,1.2,1.5,1.4,1.0,0.8,0.8,0.9,0.9,0.9,1.0,1.3,1.5,1.5,1.2,0.9,0.6,0.4,0.25],
+    "delivery":  [0.1,0.05,0.03,0.03,0.05,0.1,0.3,0.6,0.8,0.7,0.6,0.9,1.4,1.3,0.9,0.8,0.9,1.1,1.4,1.5,1.3,1.0,0.6,0.3],
+    "traffic":   [0.2,0.15,0.1,0.1,0.25,0.6,1.0,1.2,1.15,0.95,0.85,0.85,0.9,0.9,0.9,1.0,1.15,1.25,1.2,1.0,0.8,0.6,0.45,0.3],
+    "pedestrians":[0.1,0.05,0.05,0.05,0.2,0.5,0.9,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9,0.7,0.5,0.3,0.15]
+  }
+}
