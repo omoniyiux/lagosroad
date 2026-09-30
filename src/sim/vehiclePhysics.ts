@@ -40,6 +40,8 @@ export class VehicleBody {
   /** true while grip is saturated (for tyre-squeal / skid FX) */
   sliding = false;
   surface: GroundKind = 'asphalt';
+  /** seconds spent stopped with the brake held (reverse engages after a short pause) */
+  private brakeHold = 0;
 
   constructor(public cfg: VehicleConfig) {
     this.fuel = cfg.tankLitres;
@@ -76,9 +78,11 @@ export class VehicleBody {
       if (vLong > cap) force -= (vLong - cap) * c.mass * 1.5;
     }
     let reversing = false;
+    if (input.brake > 0 && Math.abs(vLong) < 0.6) this.brakeHold += dt;
+    else if (input.brake === 0) this.brakeHold = 0;
     if (input.brake > 0) {
       if (vLong > 0.6) force -= input.brake * c.brakeForce;
-      else if (hasFuel) {
+      else if (hasFuel && this.brakeHold > 0.35) {
         reversing = true;
         if (vLong > -5) force -= input.brake * c.engineForce * 0.45;
       }

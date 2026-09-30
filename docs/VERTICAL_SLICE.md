@@ -21,11 +21,12 @@ Central Ikorodu, Lagos State, built from real OpenStreetMap data.
 | | |
 |---|---|
 | Bounding box | lat 6.6060 → 6.6260, lon 3.4960 → 3.5160 (≈ 2.2 km × 2.2 km) |
-| World origin | Ikorodu Garage roundabout (6.6205 N, 3.5028 E) |
+| World origin | Ikorodu Garage roundabout (6.6205 N, 3.5035 E) |
 | Real roads included | Ikorodu Road (trunk, dual carriageway + BRT lane, exits NW **towards Ketu**), Sagamu Road, Lagos Road / Old Lagos Road, Ayangburen Road, Awolowo Road, Eruwen Road, Igbe Road, Solebo Estate Road, residential streets |
 | Real landmarks/POIs | Ikorodu Garage, Oba's Palace, Town Hall, Ikorodu High Court, Trade Center, Shine Shine Plaza, banks, pharmacies, schools, churches, fuel stations, the stream through the centre |
-| Traffic network (arterials) | ≈ 11 km of trunk/primary/secondary/tertiary/unclassified carriageway |
-| Drivable network | arterials + residential streets inside the box (all real OSM geometry) |
+| Traffic network (arterials) | ≈ 15 km of trunk/primary/secondary/tertiary/unclassified carriageway (+1 km BRT busway) |
+| Drivable network | ≈ 68 km incl. 52 km of residential streets (all real OSM geometry, 603 nodes / 732 edges) |
+| Buildings | 5,220 real OSM footprints |
 
 ### In scope (the 20 slice features)
 
@@ -277,4 +278,83 @@ distance-culled beyond fog), instanced vehicles/peds/props, simulation LOD
 
 ## Milestone log
 
-(Updated after each milestone with what was actually verified.)
+Every entry lists what was **verified**, how, and what is still weak.
+Verification tools: `npm test` (Vitest, 50 unit tests), `npm run e2e` (Playwright
+driving the real game in Chromium, 24 checks), `npm run shots` (desktop + phone screenshots).
+
+### M0 — docs, data pipeline, core sim — ✅ verified 2026-09-30
+- OSM Overpass extract → `public/world/ikorodu.json` (0.95 MB). Graph is connected; Ikorodu Rd,
+  Sagamu Rd, Ayangburen Rd, Awolowo Rd present; Garage roundabout within 25 m of origin; Ketu exit
+  on Ikorodu Road at the NW edge; no building overlaps an arterial (unit tests).
+- A* navigation: correct endpoints, hard oneway for traffic, short wrong-way hops allowed for the
+  player, < 15 ms per route (measured in tests).
+- Vehicle physics, fares, economy, job state machines covered by unit tests.
+
+### M1 — world renderer, driving, camera, collisions — ✅ verified
+- Chunked merged geometry (250 m chunks), OSM building extrusion with archetypes (shops with
+  signboards + awnings, compound houses with walls and gates, unfinished blocks, churches,
+  schools), hip/zinc/longspan roofs, water tanks, burglary-proof window bars, open drains,
+  shoulders, potholes, lamps, wooden utility poles, trees/palms, kiosks, vendor umbrellas,
+  filling stations, bus stops, parked danfos around the Garage/terminal, billboards.
+- e2e: keyboard throttle reaches 44 km/h, brake stops the car; no console errors.
+  Chase camera pulls in when a building blocks the view (implemented; checked by eye, not automated).
+
+### M2 — navigation + passenger loop + fares + economy + HUD — ✅ verified
+- e2e (real physics, autopilot driver, no teleport): offer appears < 30 s → accept → drive to
+  pickup → passenger visibly walks to the door → IN_TRANSIT → drop-off → passenger walks away →
+  fare paid (e.g. +₦1,200). All lifecycle states recorded in the job history.
+- HUD: objective, turn-by-turn (next turn + road name), route ribbon, guide arrow, minimap
+  (heading-up), wallet/shift stats, fuel, surge, failure toasts with what / why / what next.
+
+### M3 — traffic + pedestrians — ✅ verified
+- IDM car-following on lanes, junction yielding (roundabout priority), danfo/keke informal stops
+  with overtaking, okada filtering, BRT buses/trucks on major roads only, spawn/despawn ring.
+- Bugs found and fixed during verification: (1) danfos stopping 2 m short of their stop point
+  and freezing forever → queues; (2) agents queueing forever behind a parked player → they now
+  drive around; (3) out-of-view gridlocks are despawned. A 10-minute soak test at four busy
+  spots now asserts no agent is stuck > 40 s.
+- Pedestrians walk road sides, cross at junctions, step aside for the player, idle at shops,
+  bus stops and the motor park.
+
+### M4 — food delivery + Ketu heading + demand map — ✅ verified
+- e2e: restaurant order → wait for prep (ORDER_PICKUP) → customer walks out → handoff → payout
+  (late penalty/tip applied).
+- "Heading: Ketu" (H): every offer shows *On your way* or *+x km detour*; Ketu-bound passengers
+  (more common for danfos) pay the long-distance fare when you exit via Ikorodu Road.
+  e2e: prompt at the gateway → shift summary → new shift at the Garage.
+- Demand map (M): heat overlay from neighbourhood × time × weather demand.
+
+### M5 — day/night, weather, save/load, touch — ✅ verified
+- 24-min day; sky/sun/fog keyed to Lagos light; night: lamp light pools, lit shopfronts and
+  windows, headlights, NPC head/tail lights. Weather Markov chain; rain = particles, wet roads,
+  grip × 0.72, traffic × 0.8, demand × 1.35 surge.
+- e2e: reload → Continue restores wallet, stats and vehicle. Unit tests: corrupt/old/invalid
+  saves are ignored with a message, never a crash.
+- Phone (iPhone-13 viewport, touch emulation): holding the on-screen GAS reaches ~49 km/h;
+  layout reviewed by screenshot (one offer card at a time, pedals clear of the HUD).
+
+### M6 — performance + verification pass — ✅ verified (with caveats)
+Measured with `npm run e2e` / `npm run shots` on the development Mac (Apple GPU via Chromium/Metal):
+
+| Metric | Budget | Measured (desktop tier) | Measured (low tier, phone viewport) |
+|---|---|---|---|
+| Frame rate | ≥ 60 / ≥ 30 | 60 fps (vsync-capped) | 60 fps* |
+| Draw calls | ≤ 250 / ≤ 150 | 45–77 | ~40 |
+| Triangles drawn | ≤ 800k / ≤ 400k | 450k–770k | ~340k |
+| Sim time / frame | ≤ 4 / ≤ 8 ms | 0.3 ms | 0.3 ms* |
+| Traffic agents | ≤ 45 / ≤ 25 | ≤ 46 | 25 |
+| JS heap | ≤ 250 / ≤ 150 MB | ~212 MB | ~200 MB — **over mobile budget** |
+| World JSON | ≤ 2.5 MB | 0.95 MB | |
+
+\* The low tier was measured on the desktop GPU with a phone viewport — **not on a real phone**.
+The whole world (1.5 M triangles) is built at load; chunks are distance-culled but not streamed,
+so memory on low-end phones is the biggest open risk (see below).
+
+### Open issues / next steps
+1. Test on real mid/low-end Android devices; if needed, stream chunks and drop window/fence
+   detail at distance (heap is over the mobile budget today).
+2. Audio (engine, horns, market ambience) — not started.
+3. Traffic lights and pedestrian crossings; traffic does not yield to pedestrians.
+4. No vehicle damage/repairs; crashes only slow you down (a toast warns).
+5. Vehicle upgrades and buying additional vehicles (P1/P2).
+6. Neighbourhood zones are hand-placed approximations; restaurants are fictional.

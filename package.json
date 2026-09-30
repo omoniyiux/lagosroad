@@ -9,12 +9,15 @@
     "preview": "vite preview",
     "world": "node scripts/build-world.mjs",
     "test": "vitest run",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "fetch-osm": "bash scripts/fetch-osm.sh",
+    "shots": "node scripts/shots.mjs shots"
   },
   "dependencies": {
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.3",
     "@types/three": "^0.186.0",
     "playwright": "^1.63.0",
     "typescript": "^7.0.2",

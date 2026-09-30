@@ -103,6 +103,8 @@ export interface Job {
   readyAt?: number;
   deadlineAt?: number;
   timer: number;
+  /** every state this job has been in, in order */
+  history: JobState[];
   late?: number;
   tip?: number;
 }
@@ -162,7 +164,7 @@ export class JobSystem {
   offers: Job[] = [];
   active: Job[] = [];
   private nextId = 1;
-  private offerClock = 3; // first offer quickly
+  private offerClock = 2; // first offer quickly
   private opts: JobSystemOptions;
   private restaurantPlaces = new Map<string, Place>();
   readonly exits: Map<string, Place> = new Map();
@@ -216,7 +218,8 @@ export class JobSystem {
       const d = Math.hypot(poi.x - x, poi.z - z);
       if (d < bd) { bd = d; best = poi; }
     }
-    const roadLabel = road === 'side street' || road === 'unnamed road' ? `${road} off ${this.nearestNamedRoad(x, z) ?? zoneAt(x, z).name}` : road;
+    const named = road === 'side street' || road === 'unnamed road' ? this.nearestNamedRoad(x, z) : null;
+    const roadLabel = road === 'side street' || road === 'unnamed road' ? (named ? `${road} off ${named}` : `${road}`) : road;
     return best ? `${roadLabel}, near ${best.name}` : `${roadLabel}, ${zoneAt(x, z).name}`;
   }
 
@@ -333,6 +336,7 @@ export class JobSystem {
       pickupEta: toPickup.time,
       estFuelCost: roundMoney(fuelCost(totalKm * ctx.vehicle.litresPerKm)),
       timer: 0,
+      history: ['OFFERED'],
       ...extra,
     };
     if (ctx.goal) job.detour = this.detour(from, job, ctx.goal, ctx.vehicle);
@@ -432,7 +436,7 @@ export class JobSystem {
         if (job) {
           this.offers.push(job);
           this.events.emit('offer', job);
-        }
+        } else this.offerClock = Math.min(this.offerClock, 1); // placement failed: retry soon
       }
     }
 
@@ -642,6 +646,7 @@ export class JobSystem {
   private set(job: Job, to: JobState) {
     if (!canTransition(job.kind, job.state, to)) throw new Error(`Illegal ${job.kind} transition ${job.state} → ${to}`);
     job.state = to;
+    job.history.push(to);
   }
 
   /** The place the player should drive to next for a job. */
